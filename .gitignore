@@ -1,0 +1,34 @@
+# Python Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python caching & compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Local databases & persistent storage
+chroma_db/
+temp_chroma_db/
+uploaded_repos/
+*.db
+*.sqlite3
+
+# Secrets & environment variables
+.env
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Visual verification artifacts and outputs
+*.log
+*.zip
+*.webp
+*.png

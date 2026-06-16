@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeRAG | AI-Powered Repository Intelligence</title>
+    <!-- Google Fonts Outfit & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Marked.js Markdown Renderer -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Chart.js Visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Mermaid Diagram Renderer -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/style.css?v=8">
+</head>
+<body>
+    <div class="app-container">
+        
+        <!-- Left Sidebar: Configurations -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fa-solid fa-brain logo-icon"></i>
+                    <span>CodeRAG</span>
+                </div>
+                <p class="subtitle font-outfit">Repository Intelligence</p>
+            </div>
+            
+            <div class="sidebar-content">
+                <!-- Section 1: LLM Settings -->
+                <div class="config-section">
+                    <h3><i class="fa-solid fa-sliders"></i> LLM Provider Settings</h3>
+                    
+                    <div class="form-group">
+                        <label for="llm-provider">Select Provider</label>
+                        <select id="llm-provider">
+                            <option value="gemini">Gemini API (Cloud)</option>
+                            <option value="local">Local Model (Ollama/LM Studio)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="llm-model">Model Name</label>
+                        <input type="text" id="llm-model" value="gemini-2.5-flash-lite">
+                    </div>
+                    
+                    <div id="gemini-api-key-group" class="form-group">
+                        <label for="llm-api-key">API Key</label>
+                        <input type="password" id="llm-api-key" placeholder="Optional: Override .env API Key">
+                    </div>
+                    
+                    <div id="local-url-group" class="form-group hidden">
+                        <label for="llm-base-url">Local Server URL</label>
+                        <input type="text" id="llm-base-url" value="http://localhost:11434/v1">
+                    </div>
+                </div>
+                
+                <!-- Section 2: Embedder Settings (Hidden) -->
+                <div class="config-section" style="display: none !important;">
+                    <h3><i class="fa-solid fa-network-wired"></i> Embedding Selector</h3>
+                    <div class="form-group">
+                        <label for="embedding-model">Model</label>
+                        <select id="embedding-model">
+                            <option value="microsoft/codebert-base" selected>CodeBERT (codebert-base) [Code Specialized]</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Section 3: Repository Upload -->
+                <div class="config-section">
+                    <h3><i class="fa-solid fa-folder-open"></i> Ingestion Ingest</h3>
+                    
+                    <div class="ingest-tabs">
+                        <button class="ingest-tab-btn active" data-type="git"><i class="fa-brands fa-github"></i> Git</button>
+                        <button class="ingest-tab-btn" data-type="local"><i class="fa-solid fa-laptop"></i> Path</button>
+                        <button class="ingest-tab-btn" data-type="zip"><i class="fa-solid fa-file-zipper"></i> ZIP</button>
+                    </div>
+                    
+                    <!-- Git Form -->
+                    <div id="ingest-form-git" class="ingest-form active">
+                        <div class="form-group">
+                            <label for="repo-git-url">GitHub Repository URL</label>
+                            <input type="text" id="repo-git-url" placeholder="https://github.com/username/repo">
+                        </div>
+                    </div>
+                    
+                    <!-- Path Form -->
+                    <div id="ingest-form-local" class="ingest-form">
+                        <div class="form-group">
+                            <label for="repo-local-path">Local Directory Path</label>
+                            <input type="text" id="repo-local-path" placeholder="E:\projects\my-app">
+                        </div>
+                    </div>
+                    
+                    <!-- ZIP Form -->
+                    <div id="ingest-form-zip" class="ingest-form">
+                        <div class="form-group">
+                            <label for="repo-zip-file">Upload Repository ZIP</label>
+                            <div class="file-drop-area">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <span class="file-message">Choose file or drag here</span>
+                                <input type="file" id="repo-zip-file" accept=".zip">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button id="btn-index-repo" class="btn btn-primary btn-block">
+                        <i class="fa-solid fa-rocket"></i> Index Repository
+                    </button>
+                    
+                    <!-- Inline Sidebar Status Info -->
+                    <div id="sidebar-status" class="sidebar-status hidden">
+                        <div class="status-title"><i class="fa-solid fa-circle-check"></i> Repository Indexed</div>
+                        <div class="status-name" id="sidebar-repo-name">None</div>
+                        <div class="status-stats">
+                            <span><i class="fa-solid fa-file-code"></i> <span id="sidebar-files-count">0</span> files</span>
+                            <span><i class="fa-solid fa-puzzle-piece"></i> <span id="sidebar-chunks-count">0</span> chunks</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Right Main View -->
+        <main class="main-content">
+            <!-- Navigation Header -->
+            <header class="main-header" style="justify-content: space-between;">
+                <nav class="nav-tabs">
+                    <button class="tab-btn active" data-tab="chat"><i class="fa-solid fa-comments"></i> Workspace Chat</button>
+                    <button class="tab-btn" data-tab="arch"><i class="fa-solid fa-sitemap"></i> Architecture & Layers</button>
+                    <button class="tab-btn" data-tab="docs"><i class="fa-solid fa-file-lines"></i> Auto-Documentation</button>
+                    <button class="tab-btn" data-tab="eval"><i class="fa-solid fa-chart-line"></i> Model Evaluation</button>
+                </nav>
+                
+                <!-- Inline Header Status Info -->
+                <div id="repo-status-header" class="repo-status-header hidden">
+                    <span class="status-indicator"><i class="fa-solid fa-circle-check"></i> Indexed: <strong id="header-repo-name">None</strong></span>
+                    <span class="status-detail"><i class="fa-solid fa-file-code"></i> <span id="header-files-count">0</span> files</span>
+                    <span class="status-detail"><i class="fa-solid fa-puzzle-piece"></i> <span id="header-chunks-count">0</span> chunks</span>
+                </div>
+            </header>
+            
+            <!-- Tab Contents -->
+            <div class="tab-viewport">
+                
+                <!-- Tab 1: Chat Section -->
+                <section id="tab-content-chat" class="tab-pane active">
+                    <div class="workspace-welcome-card" id="chat-welcome">
+                        <i class="fa-solid fa-code-merge welcome-icon"></i>
+                        <h2>CodeRAG Assistant</h2>
+                        <p>Ask technical questions, trace function execution pathways, and receive explanations from indexed files.</p>
+                        <div class="welcome-stats hidden" id="indexed-stats-box">
+                            <div class="stat-badge"><i class="fa-solid fa-archive"></i> <span id="stat-repo-name">None</span></div>
+                            <div class="stat-badge"><i class="fa-solid fa-file-code"></i> <span id="stat-files-count">0</span> Files</div>
+                            <div class="stat-badge"><i class="fa-solid fa-puzzle-piece"></i> <span id="stat-chunks-count">0</span> Chunks</div>
+                        </div>
+                    </div>
+                    
+                    <div class="chat-container hidden" id="active-chat-box">
+                        <div class="chat-messages" id="chat-log">
+                            <!-- Messages added dynamically -->
+                        </div>
+                        
+                        <div class="chat-input-area">
+                            <div class="input-wrapper">
+                                <textarea id="chat-input" placeholder="Explain how the user authentication works..." rows="1"></textarea>
+                                <button id="btn-send-message"><i class="fa-solid fa-paper-plane"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Tab 2: Architecture Section -->
+                <section id="tab-content-arch" class="tab-pane">
+                    <div class="tab-header-description">
+                        <h2>🏛️ Layer Classification & Architecture Summary</h2>
+                        <p>Inferred modules and layers grouped by database models, backend logic, APIs, frontends, and helpers.</p>
+                    </div>
+                    
+                    <div class="action-bar">
+                        <button id="btn-generate-arch" class="btn btn-primary"><i class="fa-solid fa-sitemap"></i> Generate Architecture Layout</button>
+                    </div>
+                    
+                    <div id="arch-container" class="arch-container hidden">
+                        <!-- Categorized Files Grid -->
+                        <div class="arch-categories-grid" id="arch-categories">
+                            <!-- Category cards dynamically injected -->
+                        </div>
+                        
+                        <!-- Mermaid Architecture Diagram -->
+                        <div class="glass-card mt-20">
+                            <div class="glass-card-header"><i class="fa-solid fa-diagram-project text-purple"></i> System Architecture Diagram</div>
+                            <div id="diagram-container" class="diagram-container" style="display: flex; justify-content: center; background: rgba(0, 0, 0, 0.2); padding: 24px; border-radius: 12px; overflow-x: auto; min-height: 150px;">
+                                <p style="color: var(--text-dim); font-size: 0.9rem; font-style: italic;">Diagram will load automatically...</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Summaries -->
+                        <div class="arch-details-row">
+                            <div class="details-column">
+                                <div class="glass-card">
+                                    <div class="glass-card-header"><i class="fa-solid fa-lightbulb text-purple"></i> High-Level Project Summary</div>
+                                    <div class="markdown-body" id="arch-summary-high">Loading...</div>
+                                </div>
+                                <div class="glass-card mt-20">
+                                    <div class="glass-card-header"><i class="fa-solid fa-cubes text-blue"></i> Component Summary</div>
+                                    <div class="markdown-body" id="arch-summary-comp">Loading...</div>
+                                </div>
+                            </div>
+                            <div class="details-column">
+                                <div class="glass-card h-full">
+                                    <div class="glass-card-header"><i class="fa-solid fa-server text-pink"></i> System Architecture Detail</div>
+                                    <div class="markdown-body" id="arch-summary-arch">Loading...</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Tab 3: Documentation Section -->
+                <section id="tab-content-docs" class="tab-pane">
+                    <div class="tab-header-description">
+                        <h2>📄 Technical Document Auto-Generator</h2>
+                        <p>Generate markdown API logs, function blueprints, or comprehensive project manuals.</p>
+                    </div>
+                    
+                    <div class="docs-selector-row">
+                        <div class="form-group w-300">
+                            <label for="doc-type">Select Document Type</label>
+                            <select id="doc-type">
+                                <option value="project">Project / README Document</option>
+                                <option value="api">REST API Documentation</option>
+                                <option value="function">Function Reference Manual</option>
+                            </select>
+                        </div>
+                        <button id="btn-generate-doc" class="btn btn-primary btn-align"><i class="fa-solid fa-pen-nib"></i> Generate Documentation</button>
+                    </div>
+                    
+                    <div id="doc-output-container" class="doc-output-container hidden">
+                        <div class="doc-actions">
+                            <button id="btn-download-doc" class="btn btn-secondary"><i class="fa-solid fa-download"></i> Download Markdown</button>
+                        </div>
+                        <div class="glass-card markdown-body" id="doc-rendered-body">
+                            <!-- Injected Markdown -->
+                        </div>
+                    </div>
+                </section>
+                
+                <!-- Tab 4: Evaluation Section -->
+                <section id="tab-content-eval" class="tab-pane">
+                    <div class="tab-header-description">
+                        <h2>📊 Embedding Layer Benchmarking Suite</h2>
+                        <p>Generate QA evaluation tests from functions and compare retrieval precision, recall, and search speed.</p>
+                    </div>
+                    
+                    <div class="action-bar">
+                        <button id="btn-run-eval" class="btn btn-primary"><i class="fa-solid fa-scale-balanced"></i> Run Benchmark Suite</button>
+                    </div>
+                    
+                    <div id="eval-container" class="eval-container hidden">
+                        <div class="glass-card">
+                            <div class="glass-card-header"><i class="fa-solid fa-table"></i> Benchmarking Comparison Table</div>
+                            <div class="table-responsive">
+                                <table class="eval-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Model Name</th>
+                                            <th>Precision @ K</th>
+                                            <th>Recall @ K</th>
+                                            <th>Avg Search Latency</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="eval-table-body">
+                                        <!-- Injected rows -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <div class="eval-charts-row">
+                            <div class="chart-card glass-card">
+                                <div class="glass-card-header">Retrieval Accuracy (Precision vs Recall)</div>
+                                <div class="chart-canvas-wrapper">
+                                    <canvas id="chart-accuracy"></canvas>
+                                </div>
+                            </div>
+                            <div class="chart-card glass-card">
+                                <div class="glass-card-header">Search Latency (milliseconds)</div>
+                                <div class="chart-canvas-wrapper">
+                                    <canvas id="chart-latency"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                
+            </div>
+        </main>
+        
+    </div>
+
+    <!-- Processing Loader Modal Overlay -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="loader-content">
+            <div class="spinner"></div>
+            <p id="loader-message">Processing...</p>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Custom JS -->
+    <script src="/static/app.js?v=8"></script>
+</body>
+</html>
